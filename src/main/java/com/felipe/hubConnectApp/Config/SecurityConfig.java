@@ -14,7 +14,7 @@ public class SecurityConfig{
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 	    http
 	        .authorizeHttpRequests()
-	            .requestMatchers("/auth/**", "/oauth/**", "/contatos/**").permitAll() 
+	            .requestMatchers("/auth/**", "/oauth/**").permitAll() 
 	            .anyRequest().authenticated()
 	        .and()
 	        .csrf().disable();

@@ -4,6 +4,7 @@ public class ContatoDTO {
 	private String firstname;
 	private String lastname;
 	private String email;
+	private String phone;
 
 	public ContatoDTO() {
 	}
@@ -30,6 +31,14 @@ public class ContatoDTO {
 
 	public void setEmail(String email) {
 		this.email = email;
+	}
+
+	public String getPhone() {
+		return phone;
+	}
+
+	public void setPhone(String phone) {
+		this.phone = phone;
 	}
 
 }

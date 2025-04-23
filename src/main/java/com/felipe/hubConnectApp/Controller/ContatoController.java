@@ -39,7 +39,7 @@ public class ContatoController {
 
 		Map<String, Object> propriedades = new HashMap<>();
 		propriedades.put("properties", Map.of("firstname", contato.getFirstname(), "lastname", contato.getLastname(),
-				"email", contato.getEmail()));
+				"email", contato.getEmail(), "phone", contato.getPhone()));
 
 		HttpEntity<Map<String, Object>> entity = new HttpEntity<>(propriedades, headers);
 
