@@ -2,10 +2,7 @@ package com.felipe.hubConnectApp.Repository;
 
 import org.springframework.stereotype.Component;
 
-/**
- * Armazena em memória os tokens OAuth do HubSpot. Os tokens se perdem quando a
- * aplicação é reiniciada.
- **/
+/** Guarda em memória os tokens OAuth do HubSpot; eles se perdem quando a aplicação é reiniciada. */
 @Component
 public class TokenStorage {
 
@@ -16,12 +13,19 @@ public class TokenStorage {
 	private String refreshToken;
 	private long tokenHoraExpiracao;
 
+	/** Salva os tokens; mantém o refresh token anterior quando o HubSpot não envia um novo. */
 	public synchronized void salvarTokens(String acesso, String refresh, int expiraSegundos) {
 		this.accessToken = acesso;
 		if (refresh != null && !refresh.isBlank()) {
 			this.refreshToken = refresh;
 		}
 		this.tokenHoraExpiracao = System.currentTimeMillis() + (expiraSegundos * 1000L);
+	}
+
+	public synchronized void limpar() {
+		this.accessToken = null;
+		this.refreshToken = null;
+		this.tokenHoraExpiracao = 0;
 	}
 
 	public synchronized String getAccessToken() {
@@ -36,7 +40,7 @@ public class TokenStorage {
 		return accessToken != null;
 	}
 
-	/** Considera expirado um pouco antes do prazo, para evitar requisições com token vencendo **/
+	/** Considera o token expirado um pouco antes do prazo, para não usar um token prestes a vencer. */
 	public synchronized boolean isTokenExpirado() {
 		return accessToken == null || System.currentTimeMillis() >= tokenHoraExpiracao - MARGEM_EXPIRACAO_MS;
 	}

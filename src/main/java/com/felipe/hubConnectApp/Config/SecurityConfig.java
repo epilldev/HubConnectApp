@@ -7,15 +7,11 @@ import org.springframework.security.config.annotation.web.configuration.EnableWe
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.web.SecurityFilterChain;
 
+/** Sem login de usuário: libera os endpoints da API, o Swagger e o /error (respostas de erro) e nega o resto. */
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
-	/**
-	 * Não há login de usuário nesta API: a autorização relevante é o token OAuth do
-	 * HubSpot. Os endpoints da aplicação e o /error (usado pelo Spring para
-	 * respostas de erro) precisam ser públicos; o restante é negado.
-	 **/
 	@Bean
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		http

@@ -6,6 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
 
+/** Metadados da documentação OpenAPI exibidos no Swagger UI. */
 @Configuration
 public class OpenApiConfig {
 
@@ -16,6 +17,6 @@ public class OpenApiConfig {
 				.version("0.0.1")
 				.description("API REST de integração com o HubSpot: autenticação OAuth 2.0, "
 						+ "criação de contatos no CRM e recebimento de webhooks.\n\n"
-						+ "Antes de criar contatos, autentique-se abrindo no navegador a URL retornada por `GET /auth/url`."));
+						+ "Antes de criar contatos, autentique-se abrindo `GET /auth/login` diretamente no navegador."));
 	}
 }

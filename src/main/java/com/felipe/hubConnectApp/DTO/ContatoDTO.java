@@ -2,6 +2,7 @@ package com.felipe.hubConnectApp.DTO;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+/** Dados de entrada para criar um contato no HubSpot. */
 @Schema(description = "Dados do contato a ser criado no HubSpot. Ao menos um campo deve ser preenchido.")
 public class ContatoDTO {
 	@Schema(description = "Primeiro nome", example = "Felipe")

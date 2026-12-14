@@ -6,11 +6,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.felipe.hubConnectApp.DTO.WebhookContatoCriadoDTO;
+import com.felipe.hubConnectApp.Exception.RequisicaoInvalidaException;
 
+/** Interpreta os webhooks de contato do HubSpot, nos formatos de assinatura do app ou de fluxo de trabalho. */
 @Service
 public class WebhookService {
 
@@ -22,29 +25,31 @@ public class WebhookService {
 		this.objectMapper = objectMapper;
 	}
 
-	public void processarPayload(JsonNode payload) {
+	/** Decide o formato pelo JSON: array = eventos de assinatura do app; objeto = ação de fluxo de trabalho. */
+	public void processarPayload(String corpo) {
+		JsonNode payload;
+		try {
+			payload = objectMapper.readTree(corpo);
+		} catch (JsonProcessingException e) {
+			throw new RequisicaoInvalidaException("Corpo do webhook não é um JSON válido.");
+		}
+
 		if (payload == null || payload.isNull() || payload.isEmpty()) {
-			throw new IllegalArgumentException("Nenhum evento recebido.");
+			throw new RequisicaoInvalidaException("Nenhum evento recebido.");
 		}
 
 		if (payload.isArray()) {
-			List<WebhookContatoCriadoDTO> eventos = objectMapper.convertValue(payload,
+			processarEventosContato(objectMapper.convertValue(payload,
 					new TypeReference<List<WebhookContatoCriadoDTO>>() {
-					});
-			processarEventosContato(eventos);
+					}));
 		} else if (payload.isObject()) {
 			processarWebhookFluxoDeTrabalho(payload);
 		} else {
-			throw new IllegalArgumentException("Formato de payload não suportado.");
+			throw new RequisicaoInvalidaException("Formato de payload não suportado.");
 		}
 	}
 
-	/** Eventos das assinaturas de webhook do app (array de eventos) **/
-	public void processarEventosContato(List<WebhookContatoCriadoDTO> eventos) {
-		if (eventos == null || eventos.isEmpty()) {
-			throw new IllegalArgumentException("Nenhum evento recebido.");
-		}
-
+	private void processarEventosContato(List<WebhookContatoCriadoDTO> eventos) {
 		for (WebhookContatoCriadoDTO evento : eventos) {
 			String subscriptionType = evento.getSubscriptionType();
 
@@ -56,7 +61,7 @@ public class WebhookService {
 		}
 	}
 
-	/** Ação "Enviar um webhook" de fluxo de trabalho (objeto com os dados do contato) **/
+	/** Procura o ID do contato nos campos usados pelas versões nova e legada dos fluxos de trabalho. */
 	private void processarWebhookFluxoDeTrabalho(JsonNode payload) {
 		String idContato = primeiroValor(payload, "objectId", "hs_object_id", "vid");
 		if (idContato == null) {

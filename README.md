@@ -39,11 +39,12 @@ Este projeto implementa uma aplicação Java com Spring Boot que realiza a integ
 
 Com a aplicação rodando, a documentação interativa (Swagger UI) fica em `http://localhost:8080/swagger-ui.html` e a especificação OpenAPI em `http://localhost:8080/v3/api-docs`.
 
-### 🔗 1. Gerar URL de Autorização
+### 🔗 1. Iniciar a Autenticação
 ```http
+GET /auth/login
 GET /auth/url
 ```
-Gera a URL para iniciar o fluxo OAuth com o HubSpot.
+`/auth/login` redireciona o navegador direto para a autorização do HubSpot; `/auth/url` apenas devolve essa URL. Ambos geram um parâmetro `state` aleatório (proteção contra CSRF, RFC 9700) e o guardam num cookie `HttpOnly` válido por 10 minutos, por isso a URL só funciona no mesmo navegador que a gerou.
 
 ---
 
@@ -51,7 +52,7 @@ Gera a URL para iniciar o fluxo OAuth com o HubSpot.
 ```http
 GET /auth/callback
 ```
-Este endpoint trata o redirecionamento do HubSpot após a autenticação e realiza a troca do código de autorização (`code`) por um `access_token`.
+Este endpoint trata o redirecionamento do HubSpot após a autenticação: confere se o `state` recebido é igual ao do cookie (senão responde 400) e troca o código de autorização (`code`) por um `access_token`.
 
 ---
 
@@ -70,7 +71,7 @@ POST /contatos/criar
 }
 ```
 
-Cria um novo contato no HubSpot utilizando o token salvo.
+Cria um novo contato no HubSpot utilizando o token salvo. Se o HubSpot responder **429 (rate limit)**, a chamada é repetida automaticamente (até 3 tentativas), respeitando o header `Retry-After` ou, sem ele, com espera exponencial; se o limite persistir, a API devolve 429 com o `Retry-After`. Se o token for rejeitado (401), ele é renovado e a chamada repetida uma vez.
 
 ---
 
@@ -80,6 +81,8 @@ POST /webhook/contato
 ```
 
 Este endpoint recebe eventos enviados automaticamente pelo HubSpot quando um contato é criado, desde que o webhook esteja configurado corretamente em um fluxo de trabalho.
+
+Toda requisição precisa trazer uma assinatura válida do HubSpot, senão é recusada com **401**: a v3 (`X-HubSpot-Signature-v3` + `X-HubSpot-Request-Timestamp`, HMAC-SHA256 com o client secret, recusando timestamps com mais de 5 minutos) ou as legadas v1/v2 (`X-HubSpot-Signature`).
 
 ---
 
@@ -125,7 +128,7 @@ A aplicação rodará em `http://localhost:8080`.
 Acesse no navegador:
 
 ```
-http://localhost:8080/auth/url
+http://localhost:8080/auth/login
 ```
 
 Faça login e autorize o app. O `access_token` será salvo em memória e renovado automaticamente com o `refresh_token` quando expirar. Ao reiniciar a aplicação, é preciso autenticar de novo.
@@ -171,6 +174,8 @@ cloudflared tunnel --url http://localhost:8080
 
 6. Clique em **Revisar e Publicar** no topo direito para ativar o fluxo.
 
+> 🔐 **Assinatura:** o HubSpot assina a URL pública (a do túnel), não `localhost`. Informe-a na variável de ambiente `HUBSPOT_WEBHOOK_URL_BASE` (ex.: `https://endpoint-gerado.trycloudflare.com`) para a assinatura conferir. Se o webhook do fluxo for enviado sem assinatura, ele será recusado; apenas para testes locais é possível desligar a validação com `hubspot.webhook.validar-assinatura=false`.
+
 ---
 
 ### 7️⃣ Testar o Webhook
@@ -186,14 +191,15 @@ Crie um novo contato que atenda ao critério do gatilho. O HubSpot enviará um w
   - Verifique os critérios de disparo.
   - Vá até o fluxo > “Analisar” > “Histórico” para verificar se a ação foi registrada.
   - Veja os logs do seu servidor para confirmar se o endpoint recebeu a requisição.
+  - Se os logs mostrarem `Webhook recusado`, confira o client secret e a `HUBSPOT_WEBHOOK_URL_BASE`.
 
 ---
 
 ## 📌 Status do Projeto
 
-- ✅ Autenticação OAuth 2.0 funcional
-- ✅ Criação de contatos via API
-- ✅ Recebimento de webhooks integrado com HubSpot
+- ✅ Autenticação OAuth 2.0 funcional, com validação do `state` e renovação automática do token
+- ✅ Criação de contatos via API, com retry em caso de rate limit
+- ✅ Recebimento de webhooks integrado com HubSpot, com validação de assinatura
 - 🚀 Pronto para testes completos
 
 ---

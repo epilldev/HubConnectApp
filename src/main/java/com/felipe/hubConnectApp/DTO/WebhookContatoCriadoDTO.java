@@ -1,5 +1,6 @@
 package com.felipe.hubConnectApp.DTO;
 
+/** Evento enviado pelas assinaturas de webhook do app HubSpot (um item do array recebido). */
 public class WebhookContatoCriadoDTO {
 
 	private Long eventId;
