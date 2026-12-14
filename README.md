@@ -37,6 +37,8 @@ Este projeto implementa uma aplicação Java com Spring Boot que realiza a integ
 
 ## 📡 Endpoints da API
 
+Com a aplicação rodando, a documentação interativa (Swagger UI) fica em `http://localhost:8080/swagger-ui.html` e a especificação OpenAPI em `http://localhost:8080/v3/api-docs`.
+
 ### 🔗 1. Gerar URL de Autorização
 ```http
 GET /auth/url

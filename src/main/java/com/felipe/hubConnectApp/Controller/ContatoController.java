@@ -19,8 +19,13 @@ import org.springframework.web.client.RestTemplate;
 import com.felipe.hubConnectApp.DTO.ContatoDTO;
 import com.felipe.hubConnectApp.Service.HubSpotOAuthService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 @RestController
 @RequestMapping("/contatos")
+@Tag(name = "Contatos", description = "Criação de contatos no CRM do HubSpot")
 public class ContatoController {
 
 	private static final String URL_CONTATOS = "https://api.hubapi.com/crm/v3/objects/contacts";
@@ -33,6 +38,12 @@ public class ContatoController {
 	}
 
 	/** ENDPOINT: Criação de Contatos **/
+	@Operation(summary = "Cria um contato no HubSpot", description = "Envia ao HubSpot apenas os campos preenchidos. Exige que a aplicação já tenha sido autorizada via OAuth.")
+	@ApiResponse(responseCode = "201", description = "Contato criado; corpo com a resposta do HubSpot")
+	@ApiResponse(responseCode = "400", description = "Nenhum campo informado ou dados rejeitados pelo HubSpot")
+	@ApiResponse(responseCode = "401", description = "Aplicação não autorizada ou token não pôde ser renovado")
+	@ApiResponse(responseCode = "409", description = "Contato com este e-mail já existe no HubSpot")
+	@ApiResponse(responseCode = "429", description = "Rate limit do HubSpot atingido")
 	@PostMapping("/criar")
 	public ResponseEntity<String> criarContato(@RequestBody ContatoDTO contato) {
 		Map<String, String> propriedades = new HashMap<>();

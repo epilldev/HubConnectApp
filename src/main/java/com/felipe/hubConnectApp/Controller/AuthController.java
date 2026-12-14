@@ -11,8 +11,14 @@ import org.springframework.web.client.HttpStatusCodeException;
 
 import com.felipe.hubConnectApp.Service.HubSpotOAuthService;
 
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 @RestController
 @RequestMapping("/auth")
+@Tag(name = "Autenticação", description = "Fluxo OAuth 2.0 (Authorization Code) com o HubSpot")
 public class AuthController {
 
 	private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
@@ -24,15 +30,23 @@ public class AuthController {
 	}
 
 	/** ENDPOINT: Geração da Authorization URL **/
+	@Operation(summary = "Gera a URL de autorização", description = "Retorna a URL do HubSpot que deve ser aberta no navegador para autorizar a aplicação.")
+	@ApiResponse(responseCode = "200", description = "URL de autorização")
 	@GetMapping("/url")
 	public String getAuthUrl() {
 		return oauthService.montarUrlAutorizacao();
 	}
 
 	/** ENDPOINT: Processamento do Callback OAuth **/
+	@Operation(summary = "Callback do OAuth", description = "Chamado pelo HubSpot após a autorização; troca o código recebido por access e refresh token. Não é chamado manualmente.")
+	@ApiResponse(responseCode = "200", description = "Autenticação concluída")
+	@ApiResponse(responseCode = "400", description = "Código ausente ou autorização negada")
+	@ApiResponse(responseCode = "500", description = "Falha ao trocar o código por token")
 	@GetMapping("/callback")
 	public ResponseEntity<String> tratarRetornoAutenticacao(
+			@Parameter(description = "Código de autorização enviado pelo HubSpot")
 			@RequestParam(name = "code", required = false) String codigo,
+			@Parameter(description = "Erro enviado pelo HubSpot quando a autorização falha")
 			@RequestParam(name = "error", required = false) String erro) {
 
 		if (erro != null) {

@@ -65,6 +65,20 @@ class EndpointsTest {
 	}
 
 	@Test
+	void documentacaoOpenApiDescreveOsEndpoints() throws Exception {
+		String docs = mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andReturn().getResponse()
+				.getContentAsString();
+
+		assertThat(docs).contains("HubConnectApp API", "/auth/url", "/auth/callback", "/contatos/criar",
+				"/webhook/contato");
+	}
+
+	@Test
+	void swaggerUiEstaAcessivel() throws Exception {
+		mockMvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+	}
+
+	@Test
 	void tokenExpiraNoPrazoCorreto() {
 		TokenStorage storage = new TokenStorage();
 		assertThat(storage.isTokenExpirado()).isTrue();

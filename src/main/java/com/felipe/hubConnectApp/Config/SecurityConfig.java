@@ -21,6 +21,7 @@ public class SecurityConfig {
 		http
 			.authorizeHttpRequests(auth -> auth
 				.requestMatchers("/auth/**", "/contatos/**", "/webhook/**", "/error").permitAll()
+				.requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
 				.anyRequest().denyAll())
 			.csrf(AbstractHttpConfigurer::disable);
 
