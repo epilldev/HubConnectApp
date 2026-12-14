@@ -13,46 +13,74 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestTemplate;
 
 import com.felipe.hubConnectApp.DTO.ContatoDTO;
-import com.felipe.hubConnectApp.Repository.TokenStorage;
+import com.felipe.hubConnectApp.Service.HubSpotOAuthService;
 
 @RestController
 @RequestMapping("/contatos")
 public class ContatoController {
 
+	private static final String URL_CONTATOS = "https://api.hubapi.com/crm/v3/objects/contacts";
+
+	private final HubSpotOAuthService oauthService;
+	private final RestTemplate restTemplate = new RestTemplate();
+
+	public ContatoController(HubSpotOAuthService oauthService) {
+		this.oauthService = oauthService;
+	}
+
 	/** ENDPOINT: Criação de Contatos **/
 	@PostMapping("/criar")
 	public ResponseEntity<String> criarContato(@RequestBody ContatoDTO contato) {
-		if (TokenStorage.tokenExpirado()) {
-			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Token expirado.");
+		Map<String, String> propriedades = new HashMap<>();
+		adicionarSePreenchido(propriedades, "firstname", contato.getFirstname());
+		adicionarSePreenchido(propriedades, "lastname", contato.getLastname());
+		adicionarSePreenchido(propriedades, "email", contato.getEmail());
+		adicionarSePreenchido(propriedades, "phone", contato.getPhone());
+
+		if (propriedades.isEmpty()) {
+			return ResponseEntity.badRequest().body("Informe ao menos um campo do contato.");
 		}
 
-		String url = "https://api.hubapi.com/crm/v3/objects/contacts";
-		String token = TokenStorage.getAccessToken();
+		String token;
+		try {
+			token = oauthService.obterTokenValido();
+		} catch (IllegalStateException e) {
+			return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
+		} catch (HttpStatusCodeException e) {
+			return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+					.body("Não foi possível renovar o token. Acesse /auth/url para autenticar novamente.");
+		}
 
 		HttpHeaders headers = new HttpHeaders();
 		headers.setBearerAuth(token);
 		headers.setContentType(MediaType.APPLICATION_JSON);
 
-		Map<String, Object> propriedades = new HashMap<>();
-		propriedades.put("properties", Map.of("firstname", contato.getFirstname(), "lastname", contato.getLastname(),
-				"email", contato.getEmail(), "phone", contato.getPhone()));
+		HttpEntity<Map<String, Object>> entity = new HttpEntity<>(Map.of("properties", propriedades), headers);
 
-		HttpEntity<Map<String, Object>> entity = new HttpEntity<>(propriedades, headers);
-
-		RestTemplate restTemplate = new RestTemplate();
 		try {
-			ResponseEntity<String> resposta = restTemplate.exchange(url, HttpMethod.POST, entity, String.class);
+			ResponseEntity<String> resposta = restTemplate.exchange(URL_CONTATOS, HttpMethod.POST, entity,
+					String.class);
 			return ResponseEntity.status(resposta.getStatusCode()).body(resposta.getBody());
-		} catch (HttpClientErrorException.TooManyRequests e) {
-			return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
-					.body("Rate limit atingido. Tente novamente mais tarde.");
+		} catch (HttpStatusCodeException e) {
+			if (e.getStatusCode() == HttpStatus.TOO_MANY_REQUESTS) {
+				return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+						.body("Rate limit atingido. Tente novamente mais tarde.");
+			}
+			// Repassa o status e a mensagem do HubSpot (ex.: 409 contato já existe, 400 dados inválidos)
+			return ResponseEntity.status(e.getStatusCode()).body(e.getResponseBodyAsString());
 		} catch (Exception e) {
 			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
 					.body("Erro ao criar contato: " + e.getMessage());
+		}
+	}
+
+	private static void adicionarSePreenchido(Map<String, String> propriedades, String chave, String valor) {
+		if (valor != null && !valor.isBlank()) {
+			propriedades.put(chave, valor.trim());
 		}
 	}
 }

@@ -1,41 +1,32 @@
 package com.felipe.hubConnectApp.Controller;
 
-import org.springframework.beans.factory.annotation.Value;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.client.HttpStatusCodeException;
 
-import com.felipe.hubConnectApp.Repository.TokenStorage;
-
-import lombok.Getter;
+import com.felipe.hubConnectApp.Service.HubSpotOAuthService;
 
 @RestController
-@Getter
 @RequestMapping("/auth")
 public class AuthController {
 
-	@Value("${hubspot.auth.url}")
-	private String authUrl;
+	private static final Logger logger = LoggerFactory.getLogger(AuthController.class);
 
-	@Value("${hubspot.client.id}")
-	private String clientId;
+	private final HubSpotOAuthService oauthService;
 
-	@Value("${hubspot.redirect.uri}")
-	private String redirectUri;
-
-	@Value("${hubspot.scope}")
-	private String scope;
+	public AuthController(HubSpotOAuthService oauthService) {
+		this.oauthService = oauthService;
+	}
 
 	/** ENDPOINT: Geração da Authorization URL **/
 	@GetMapping("/url")
 	public String getAuthUrl() {
-
-		String urlAutenticacaoComParametros = String.format("%s?client_id=%s&redirect_uri=%s&scope=%s", authUrl,
-				clientId, redirectUri, scope);
-
-		return urlAutenticacaoComParametros;
+		return oauthService.montarUrlAutorizacao();
 	}
 
 	/** ENDPOINT: Processamento do Callback OAuth **/
@@ -52,13 +43,15 @@ public class AuthController {
 			return ResponseEntity.badRequest().body("Código de autorização ausente ou inválido.");
 		}
 
-		System.out.println("Código de autorização recebido: " + codigo);
-
 		try {
-			String resposta = TokenStorage.trocarCodigoPorToken(codigo, this.clientId, this.redirectUri);
-			return ResponseEntity.ok(resposta);
+			oauthService.trocarCodigoPorToken(codigo);
+			return ResponseEntity.ok("Autenticação concluída. A aplicação já pode criar contatos no HubSpot.");
+		} catch (HttpStatusCodeException e) {
+			logger.error("HubSpot recusou a troca do código: {} {}", e.getStatusCode(), e.getResponseBodyAsString());
+			return ResponseEntity.status(e.getStatusCode())
+					.body("Erro ao trocar o código por token: " + e.getResponseBodyAsString());
 		} catch (Exception e) {
-			e.printStackTrace();
+			logger.error("Erro ao trocar o código por token", e);
 			return ResponseEntity.status(500).body("Erro ao trocar o código por token: " + e.getMessage());
 		}
 	}

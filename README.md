@@ -91,24 +91,27 @@ git clone https://github.com/epilldev/HubConnectApp.git
 
 ---
 
-### 2️⃣ Configurar o `application.properties`
+### 2️⃣ Configurar as credenciais
 
-Edite o arquivo `src/main/resources/application.properties` com suas credenciais da conta de desenvolvedor HubSpot:
+O Client ID e o Client Secret do app (conta de desenvolvedor HubSpot) são lidos das variáveis de ambiente `HUBSPOT_CLIENT_ID` e `HUBSPOT_CLIENT_SECRET` — não os coloque no código nem no repositório. Os demais valores ficam em `src/main/resources/application.properties`:
 
 ```properties
-Exemplo:
-hubspot.redirect-uri=http://localhost:8080/auth/callback
-hubspot.scopes=crm.objects.contacts.write
+hubspot.redirect.uri=http://localhost:8080/auth/callback
+hubspot.scope=crm.objects.contacts.read crm.objects.contacts.write
 ```
+
+A `redirect.uri` e os escopos precisam ser os mesmos cadastrados no app do HubSpot.
 
 ---
 
 ### 3️⃣ Rodar a Aplicação
 
-Execute o projeto com:
+Pela IDE (STS), definindo as variáveis de ambiente na configuração de execução, ou pelo terminal:
 
 ```bash
-Rode na IDE sugestionada como ferramenta. IDE STS
+export HUBSPOT_CLIENT_ID=seu-client-id
+export HUBSPOT_CLIENT_SECRET=seu-client-secret
+./mvnw spring-boot:run
 ```
 
 A aplicação rodará em `http://localhost:8080`.
@@ -123,13 +126,13 @@ Acesse no navegador:
 http://localhost:8080/auth/url
 ```
 
-Faça login e autorize o app. O `access_token` será salvo automaticamente.
+Faça login e autorize o app. O `access_token` será salvo em memória e renovado automaticamente com o `refresh_token` quando expirar. Ao reiniciar a aplicação, é preciso autenticar de novo.
 
 ---
 
 ### 5️⃣ Criar um Contato
 
-Envie um `POST` para `/contatos` com o seguinte JSON:
+Envie um `POST` para `/contatos/criar` com o seguinte JSON:
 
 ```json
 {
