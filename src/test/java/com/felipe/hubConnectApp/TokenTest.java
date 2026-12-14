@@ -9,6 +9,7 @@ import com.felipe.hubConnectApp.Repository.TokenStorage;
 /** Testa as regras de expiração e armazenamento do TokenStorage. */
 class TokenTest {
 
+	/** O token vale até o prazo (com margem) e o refresh token anterior é mantido quando não vem um novo. */
 	@Test
 	void tokenExpiraNoPrazoCorreto() {
 		TokenStorage storage = new TokenStorage();
@@ -22,6 +23,7 @@ class TokenTest {
 		assertThat(storage.getRefreshToken()).isEqualTo("refresh");
 	}
 
+	/** limpar() apaga o access token e o refresh token. */
 	@Test
 	void limparRemoveOsTokens() {
 		TokenStorage storage = new TokenStorage();

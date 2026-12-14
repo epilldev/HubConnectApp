@@ -20,6 +20,7 @@ class DocumentacaoApiTest {
 	@Autowired
 	private MockMvc mockMvc;
 
+	/** A especificação OpenAPI deve listar todos os endpoints da API. */
 	@Test
 	void documentacaoOpenApiDescreveOsEndpoints() throws Exception {
 		String docs = mockMvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andReturn().getResponse()
@@ -29,6 +30,7 @@ class DocumentacaoApiTest {
 				"/contatos/criar", "/webhook/contato");
 	}
 
+	/** O Swagger UI deve abrir sem autenticação. */
 	@Test
 	void swaggerUiEstaAcessivel() throws Exception {
 		mockMvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());

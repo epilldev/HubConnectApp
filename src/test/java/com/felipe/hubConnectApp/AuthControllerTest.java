@@ -50,12 +50,14 @@ class AuthControllerTest {
 
 	private MockRestServiceServer hubspot;
 
+	/** Recria o HubSpot simulado e limpa os tokens, pois o contexto do Spring é compartilhado entre os testes. */
 	@BeforeEach
 	void preparar() {
 		hubspot = MockRestServiceServer.bindTo(restTemplate).build();
 		tokenStorage.limpar();
 	}
 
+	/** A URL de autorização deve levar o mesmo state gravado no cookie HttpOnly. */
 	@Test
 	void urlDeAutorizacaoTrazStateIgualAoCookie() throws Exception {
 		MvcResult resultado = mockMvc.perform(get("/auth/url"))
@@ -72,6 +74,7 @@ class AuthControllerTest {
 				.contains("state=" + state);
 	}
 
+	/** Cada início de autenticação deve gerar um state novo, para não ser reaproveitado. */
 	@Test
 	void cadaChamadaGeraUmStateDiferente() throws Exception {
 		String primeiro = mockMvc.perform(get("/auth/url")).andReturn().getResponse().getCookie(COOKIE_STATE).getValue();
@@ -79,6 +82,7 @@ class AuthControllerTest {
 		assertThat(primeiro).isNotEqualTo(segundo);
 	}
 
+	/** /auth/login deve redirecionar (302) ao HubSpot levando o state do cookie. */
 	@Test
 	void loginRedirecionaParaHubSpotComState() throws Exception {
 		MvcResult resultado = mockMvc.perform(get("/auth/login"))
@@ -92,6 +96,7 @@ class AuthControllerTest {
 				.contains("state=" + state);
 	}
 
+	/** Callback sem state é recusado com 400 sem chamar o HubSpot. */
 	@Test
 	void callbackSemStateRetorna400() throws Exception {
 		mockMvc.perform(get("/auth/callback").param("code", "codigo"))
@@ -99,6 +104,7 @@ class AuthControllerTest {
 		hubspot.verify();
 	}
 
+	/** State forjado (diferente do cookie) é recusado, o cookie é apagado e nenhum token é salvo. */
 	@Test
 	void callbackComStateDiferenteDoCookieRetorna400() throws Exception {
 		mockMvc.perform(get("/auth/callback").param("code", "codigo").param("state", "forjado")
@@ -109,6 +115,7 @@ class AuthControllerTest {
 		assertThat(tokenStorage.possuiToken()).isFalse();
 	}
 
+	/** Com state válido, troca o código por tokens e apaga o cookie de uso único. */
 	@Test
 	void callbackValidoTrocaCodigoPorToken() throws Exception {
 		hubspot.expect(requestTo(TOKEN_URL))
@@ -128,6 +135,7 @@ class AuthControllerTest {
 		assertThat(tokenStorage.getRefreshToken()).isEqualTo("refresh");
 	}
 
+	/** Se o HubSpot recusar o código, o erro é repassado e nenhum token é salvo. */
 	@Test
 	void callbackRepassaErroDoHubSpotNaTrocaDoCodigo() throws Exception {
 		hubspot.expect(requestTo(TOKEN_URL))

@@ -33,12 +33,14 @@ class WebhookControllerTest {
 	@Autowired
 	private MockMvc mockMvc;
 
+	/** Envia o webhook com a assinatura v3 e o timestamp informados. */
 	private ResultActions enviarComV3(String corpo, long timestamp, String assinatura) throws Exception {
 		return mockMvc.perform(post("/webhook/contato").contentType(MediaType.APPLICATION_JSON).content(corpo)
 				.header("X-HubSpot-Signature-v3", assinatura)
 				.header("X-HubSpot-Request-Timestamp", String.valueOf(timestamp)));
 	}
 
+	/** Envia o webhook assinado corretamente com o horário atual. */
 	private ResultActions enviarAssinadoV3(String corpo) throws Exception {
 		long agora = System.currentTimeMillis();
 		return enviarComV3(corpo, agora, assinarV3(corpo, agora));
@@ -52,16 +54,19 @@ class WebhookControllerTest {
 		return Base64.getEncoder().encodeToString(hmac);
 	}
 
+	/** Array de eventos com assinatura v3 válida é aceito. */
 	@Test
 	void aceitaArrayDeEventosAssinado() throws Exception {
 		enviarAssinadoV3(EVENTOS).andExpect(status().isOk());
 	}
 
+	/** Objeto de fluxo de trabalho com assinatura v3 válida é aceito. */
 	@Test
 	void aceitaObjetoDeFluxoDeTrabalhoAssinado() throws Exception {
 		enviarAssinadoV3("{\"hs_object_id\":123,\"email\":\"ana@example.com\"}").andExpect(status().isOk());
 	}
 
+	/** A assinatura legada v1 (SHA-256 de secret + corpo) também é aceita. */
 	@Test
 	void aceitaAssinaturaV1() throws Exception {
 		String assinatura = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
@@ -73,18 +78,21 @@ class WebhookControllerTest {
 				.andExpect(status().isOk());
 	}
 
+	/** Webhook sem nenhuma assinatura é recusado com 401. */
 	@Test
 	void recusaWebhookSemAssinatura() throws Exception {
 		mockMvc.perform(post("/webhook/contato").contentType(MediaType.APPLICATION_JSON).content(EVENTOS))
 				.andExpect(status().isUnauthorized());
 	}
 
+	/** Assinatura calculada sobre outro conteúdo é recusada com 401. */
 	@Test
 	void recusaAssinaturaInvalida() throws Exception {
 		long agora = System.currentTimeMillis();
 		enviarComV3(EVENTOS, agora, assinarV3("[]", agora)).andExpect(status().isUnauthorized());
 	}
 
+	/** Corpo adulterado depois de assinado é recusado com 401. */
 	@Test
 	void recusaCorpoAlteradoAposAssinatura() throws Exception {
 		long agora = System.currentTimeMillis();
@@ -92,6 +100,7 @@ class WebhookControllerTest {
 		enviarComV3(adulterado, agora, assinarV3(EVENTOS, agora)).andExpect(status().isUnauthorized());
 	}
 
+	/** Timestamp de 10 minutos atrás é recusado mesmo com assinatura correta (proteção contra replay). */
 	@Test
 	void recusaTimestampAntigoMesmoComAssinaturaCorreta() throws Exception {
 		long dezMinutosAtras = System.currentTimeMillis() - 10 * 60 * 1000;
@@ -99,11 +108,13 @@ class WebhookControllerTest {
 				.andExpect(status().isUnauthorized());
 	}
 
+	/** Webhook assinado mas sem eventos é recusado com 400. */
 	@Test
 	void arrayVazioAssinadoRetorna400() throws Exception {
 		enviarAssinadoV3("[]").andExpect(status().isBadRequest());
 	}
 
+	/** Webhook assinado com corpo que não é JSON é recusado com 400. */
 	@Test
 	void corpoQueNaoEJsonRetorna400() throws Exception {
 		enviarAssinadoV3("isto nao e json").andExpect(status().isBadRequest());

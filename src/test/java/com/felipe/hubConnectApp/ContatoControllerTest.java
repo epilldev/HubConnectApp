@@ -52,28 +52,33 @@ class ContatoControllerTest {
 
 	private MockRestServiceServer hubspot;
 
+	/** Recria o HubSpot simulado e limpa os tokens, pois o contexto do Spring é compartilhado entre os testes. */
 	@BeforeEach
 	void preparar() {
 		hubspot = MockRestServiceServer.bindTo(restTemplate).build();
 		tokenStorage.limpar();
 	}
 
+	/** Envia o JSON informado para POST /contatos/criar. */
 	private ResultActions criarContato(String json) throws Exception {
 		return mockMvc.perform(post("/contatos/criar").contentType(MediaType.APPLICATION_JSON).content(json));
 	}
 
+	/** Sem autorização OAuth, a criação é recusada com 401 sem chamar o HubSpot. */
 	@Test
 	void semAutenticacaoRetorna401() throws Exception {
 		criarContato(CONTATO_JSON).andExpect(status().isUnauthorized());
 		hubspot.verify();
 	}
 
+	/** Contato sem nenhum campo preenchido é recusado com 400 antes de chamar o HubSpot. */
 	@Test
 	void semCamposRetorna400() throws Exception {
 		criarContato("{}").andExpect(status().isBadRequest());
 		hubspot.verify();
 	}
 
+	/** Cria o contato enviando o token no header Authorization e apenas os campos preenchidos. */
 	@Test
 	void criaContatoEnviandoSoCamposPreenchidos() throws Exception {
 		tokenStorage.salvarTokens("token", "refresh", 1800);
@@ -88,6 +93,7 @@ class ContatoControllerTest {
 		hubspot.verify();
 	}
 
+	/** Após um 429 do HubSpot, a chamada é repetida e o contato é criado. */
 	@Test
 	void rateLimitRefazAChamadaEConcluiComSucesso() throws Exception {
 		tokenStorage.salvarTokens("token", "refresh", 1800);
@@ -100,6 +106,7 @@ class ContatoControllerTest {
 		hubspot.verify();
 	}
 
+	/** Se o 429 persistir, faz as 3 tentativas e devolve 429 com o Retry-After do HubSpot. */
 	@Test
 	void rateLimitPersistenteDevolve429AposTodasAsTentativas() throws Exception {
 		tokenStorage.salvarTokens("token", "refresh", 1800);
@@ -113,6 +120,7 @@ class ContatoControllerTest {
 		hubspot.verify();
 	}
 
+	/** Token expirado é renovado com o refresh token antes de criar o contato. */
 	@Test
 	void tokenExpiradoERenovadoAntesDaChamada() throws Exception {
 		tokenStorage.salvarTokens("velho", "refresh", 0);
@@ -127,6 +135,7 @@ class ContatoControllerTest {
 		hubspot.verify();
 	}
 
+	/** Token rejeitado pelo HubSpot (401) é renovado e a chamada repetida com o novo token. */
 	@Test
 	void tokenRejeitadoPeloHubSpotERenovadoERepetido() throws Exception {
 		tokenStorage.salvarTokens("revogado", "refresh", 1800);
@@ -143,6 +152,7 @@ class ContatoControllerTest {
 		hubspot.verify();
 	}
 
+	/** Se a renovação do token falhar, responde 401 pedindo nova autenticação. */
 	@Test
 	void falhaNaRenovacaoRetorna401() throws Exception {
 		tokenStorage.salvarTokens("velho", "refresh-invalido", 0);
@@ -152,6 +162,7 @@ class ContatoControllerTest {
 		hubspot.verify();
 	}
 
+	/** Erros do HubSpot, como 409 (contato já existe), são repassados com o mesmo status. */
 	@Test
 	void conflitoDoHubSpotERepassado() throws Exception {
 		tokenStorage.salvarTokens("token", "refresh", 1800);
